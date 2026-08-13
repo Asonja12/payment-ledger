@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: ledger
+      POSTGRES_DB: ledger
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ledger -d ledger']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      postgres:
+        # Waits for Postgres to accept connections, not merely to start —
+        # otherwise the first migration races the database's own boot.
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_DRIVER: postgres
+      DATABASE_URL: postgres://ledger:ledger@postgres:5432/ledger
+      RUN_MIGRATIONS_ON_BOOT: 'true'
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-at-least-32-chars}
+      DEFAULT_CURRENCY: NGN
+      TRANSFER_FEE_BPS: ${TRANSFER_FEE_BPS:-0}
+      TRANSFER_FEE_FLAT: ${TRANSFER_FEE_FLAT:-0}
+      WITHDRAWAL_FEE_FLAT: ${WITHDRAWAL_FEE_FLAT:-2500}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-paystack}
+      PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
+      FLUTTERWAVE_SECRET_KEY: ${FLUTTERWAVE_SECRET_KEY:-}
+      FLUTTERWAVE_WEBHOOK_HASH: ${FLUTTERWAVE_WEBHOOK_HASH:-}
+    ports:
+      - '3000:3000'
+    restart: unless-stopped
+
+volumes:
+  pgdata:
